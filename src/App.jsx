@@ -192,6 +192,31 @@ export default function App() {
     localStorage.setItem("vinex_reviews", JSON.stringify(reviews));
   }, [reviews]);
 
+
+const submitReview = (e) => {
+  e.preventDefault();
+
+  if (!selectedProduct) return;
+
+  const newReview = {
+    id: Date.now(),
+    productId: selectedProduct.id,
+    name: reviewName.trim(),
+    rating: Number(reviewRating),
+    text: reviewText.trim(),
+    date: new Date().toLocaleDateString("en-IN")
+  };
+
+  if (!newReview.name || !newReview.text) return;
+
+  setReviews(prev => [...prev, newReview]);
+
+  setReviewName("");
+  setReviewText("");
+  setReviewRating(5);
+};
+
+
   // RESET ADMIN FORM
   const resetAdminForm = () => {
     setAdminForm({
