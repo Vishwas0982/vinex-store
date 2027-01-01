@@ -125,6 +125,14 @@ export default function App() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
 
+const [showTracking, setShowTracking] = useState(false);
+const [trackingCode, setTrackingCode] = useState("");
+const [trackingPhone, setTrackingPhone] = useState("");
+const [trackingOrder, setTrackingOrder] = useState(null);
+const [trackingLoading, setTrackingLoading] = useState(false);
+const [trackingError, setTrackingError] = useState("");
+
+
   const [products, setProducts] = useState(() =>
     readLocal("vinex_products", initialProducts)
   );
@@ -193,6 +201,41 @@ export default function App() {
   }, [reviews]);
 
 
+const handleTrackOrder = async (e) => {
+  e.preventDefault();
+
+  setTrackingLoading(true);
+  setTrackingError("");
+  setTrackingOrder(null);
+
+  try {
+    const { data, error } = await supabase.rpc(
+      "track_vinex_order",
+      {
+        p_tracking_code: trackingCode.trim(),
+        p_phone: trackingPhone.trim()
+      }
+    );
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      setTrackingError(
+        "Order not found. Please check your tracking code and phone number."
+      );
+      return;
+    }
+
+    setTrackingOrder(data[0]);
+  } catch (error) {
+    console.error("Tracking error:", error);
+    setTrackingError("Unable to track order. Please try again.");
+  } finally {
+    setTrackingLoading(false);
+  }
+};
+
+
 const submitReview = (e) => {
   e.preventDefault();
 
@@ -248,7 +291,10 @@ const handleCheckout = async (e) => {
       qty: Number(item.qty)
     }));
 
+    const trackingCode = "VINEX" + Date.now().toString().slice(-8);
+
     const orderData = {
+      tracking_code: trackingCode,
       customer_name: customer.name.trim(),
       phone: customer.phone.trim(),
       address: customer.address.trim(),
@@ -267,6 +313,7 @@ const handleCheckout = async (e) => {
 
     const message = [
       "NEW VINEX ORDER",
+      `Tracking Code: ${trackingCode}`,
       "",
       `Name: ${customer.name}`,
       `Phone: ${customer.phone}`,
@@ -797,7 +844,61 @@ const updateOrderStatus = async (orderId, newStatus) => {
 
   return (
     <div className="site">
-      {showCheckout ? (
+      {showTracking ? (
+  <div className="checkout-page">
+    <button
+      className="detail-back"
+      onClick={() => {
+        setShowTracking(false);
+        setTrackingOrder(null);
+        setTrackingError("");
+      }}
+    >
+      ← BACK TO HOME
+    </button>
+
+    <h1>TRACK YOUR ORDER</h1>
+    <p>Enter your tracking details to check your order status.</p>
+
+    <form onSubmit={handleTrackOrder} className="checkout-form">
+      <h2>ORDER DETAILS</h2>
+
+      <input
+        required
+        placeholder="Tracking Code"
+        value={trackingCode}
+        onChange={e => setTrackingCode(e.target.value)}
+      />
+
+      <input
+        required
+        type="tel"
+        pattern="[0-9]{10}"
+        placeholder="10-digit Phone Number"
+        value={trackingPhone}
+        onChange={e => setTrackingPhone(e.target.value)}
+      />
+
+      <button type="submit" className="checkout-button" disabled={trackingLoading}>
+        {trackingLoading ? "SEARCHING..." : "TRACK ORDER →"}
+      </button>
+    </form>
+
+    {trackingError && <p>{trackingError}</p>}
+
+    {trackingOrder && (
+      <div className="checkout-summary">
+        <h2>ORDER FOUND ✓</h2>
+        <p>Tracking Code: {trackingOrder.tracking_code}</p>
+        <p>Status: {trackingOrder.status}</p>
+        <p>Total: {money(trackingOrder.total)}</p>
+        <p>
+          Order Date: {new Date(trackingOrder.created_at).toLocaleDateString("en-IN")}
+        </p>
+      </div>
+    )}
+  </div>
+) : showCheckout ? (
         <div className="checkout-page">
           <button className="detail-back" onClick={() => setShowCheckout(false)}>
             ← BACK TO BAG
@@ -877,6 +978,21 @@ const updateOrderStatus = async (orderId, newStatus) => {
               }}>
                 ADMIN ↗
               </button>
+
+
+<button
+  className="admin-nav-button"
+  onClick={() => {
+    setShowTracking(true);
+    setShowCheckout(false);
+    setSelectedProduct(null);
+    setCartOpen(false);
+    setShowAdmin(false);
+  }}
+>
+  TRACK ORDER ↗
+</button>
+
 
               <button className="cart-button" onClick={() => setCartOpen(true)}>
                 Bag <span>{count}</span>
