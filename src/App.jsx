@@ -397,6 +397,34 @@ const handleCheckout = async (e) => {
       if (mounted) setAdminSession(session);
     });
 
+
+useEffect(() => {
+  if (!trackingOrder?.tracking_code) return;
+
+  const refreshTrackingStatus = async () => {
+    try {
+      const { data, error } = await supabase.rpc(
+        "track_vinex_order",
+        {
+          p_tracking_code: trackingCode.trim(),
+          p_phone: trackingPhone.trim()
+        }
+      );
+
+      if (!error && data?.length > 0) {
+        setTrackingOrder(data[0]);
+      }
+    } catch (error) {
+      console.error("Tracking refresh error:", error);
+    }
+  };
+
+  const interval = setInterval(refreshTrackingStatus, 10000);
+
+  return () => clearInterval(interval);
+}, [trackingOrder?.tracking_code, trackingCode, trackingPhone]);
+
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
