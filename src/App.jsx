@@ -217,6 +217,99 @@ const submitReview = (e) => {
 };
 
 
+const handleCheckout = async (e) => {
+  e.preventDefault();
+
+  if (submittingOrder) return;
+
+  if (!cart.length) {
+    alert("Your bag is empty!");
+    return;
+  }
+
+  if (
+    !customer.name.trim() ||
+    !customer.phone.trim() ||
+    !customer.address.trim() ||
+    !customer.city.trim() ||
+    !customer.pincode.trim()
+  ) {
+    alert("Please fill all delivery details.");
+    return;
+  }
+
+  setSubmittingOrder(true);
+
+  try {
+    const orderItems = cart.map(item => ({
+      id: item.id,
+      name: item.name,
+      price: Number(item.price),
+      qty: Number(item.qty)
+    }));
+
+    const orderData = {
+      customer_name: customer.name.trim(),
+      phone: customer.phone.trim(),
+      address: customer.address.trim(),
+      city: customer.city.trim(),
+      pincode: customer.pincode.trim(),
+      items: orderItems,
+      total: Number(total),
+      status: "Pending"
+    };
+
+    const { error } = await supabase
+      .from("orders")
+      .insert([orderData]);
+
+    if (error) throw error;
+
+    const message = [
+      "NEW VINEX ORDER",
+      "",
+      `Name: ${customer.name}`,
+      `Phone: ${customer.phone}`,
+      `Address: ${customer.address}`,
+      `City: ${customer.city}`,
+      `Pincode: ${customer.pincode}`,
+      "",
+      "ORDER ITEMS:",
+      ...orderItems.map(
+        item => `${item.name} x ${item.qty} = ${money(item.price * item.qty)}`
+      ),
+      "",
+      `TOTAL: ${money(total)}`,
+      "",
+      "Order Status: Pending"
+    ].join("\n");
+
+    alert("Order saved successfully! Opening WhatsApp...");
+
+    window.open(
+      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
+      "_blank"
+    );
+
+    setCart([]);
+    setShowCheckout(false);
+    setCustomer({
+      name: "",
+      phone: "",
+      address: "",
+      city: "",
+      pincode: ""
+    });
+
+  } catch (error) {
+    console.error("Checkout error:", error);
+    alert("Order failed: " + error.message);
+  } finally {
+    setSubmittingOrder(false);
+  }
+};
+
+
   // RESET ADMIN FORM
   const resetAdminForm = () => {
     setAdminForm({
